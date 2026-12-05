@@ -9,7 +9,7 @@ Overnight recording: python bme6145_scoring_demo.py --recording night.csv --outp
 
 The CSV must contain 7,680 synchronized samples at 256 Hz with columns
 eeg,ax,ay,az. Accelerometer units are g. EEG units may be consistent arbitrary
-units. Membership breakpoints and decision thresholds are design assumptions.
+units.
 """
 import argparse
 from collections import Counter
@@ -231,7 +231,7 @@ def main():
         counts_text = ", ".join(f"{name}={counts[name]}" for name in ("USE", "DOWN-WEIGHT", "FLAG"))
         print(f"Wrote {sum(counts.values())} epochs to {args.output} ({counts_text})")
         return 0
-    label = "Worked example (assumed features)"
+    label = "Worked example"
     features = [.275, 3, .01, .115]
     if args.synthetic or args.csv:
         label = "Synthetic EEG + IMU epoch" if args.synthetic else "Input CSV epoch"
