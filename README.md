@@ -11,4 +11,4 @@ python bme6145_scoring_demo.py --self-check
 
 The worked example returns **0.375 → FLAG**. The synthetic EEG and IMU example returns **0.500 → DOWN-WEIGHT**. The self-check covers rule strengths, 50/60 Hz modes, and flatline rejection.
 
-To score a synchronized recording, use `python bme6145_scoring_demo.py --csv epoch.csv --mains 50`. Supply 7,680 samples at 256 Hz with columns `eeg,ax,ay,az`; acceleration is in g. Use `--mains 60` for 60 Hz. This theoretical project uses design assumptions and synthetic examples.
+To score a synchronized recording, use `python bme6145_scoring_demo.py --csv epoch.csv --mains 50`. Supply 7,680 samples at 256 Hz with columns `eeg,ax,ay,az`; acceleration is in g. Use `--mains 60` for 60 Hz.
