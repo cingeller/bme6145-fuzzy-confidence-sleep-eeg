@@ -29,8 +29,8 @@ SCRIPT = [
      "这个 Notebook 用两个输入评估睡眠脑电质量。这里归一化脑电严重度和运动量都是零点七五。四条规则各激活零点二五，得到零点四三六，因此建议降权。"),
     ("17–37 s", "I keep EEG severity at zero and raise motion. Watch the rule weights change on the heatmap. At maximum motion, the score drops to one half. That lowers confidence while keeping a separate distinction between head motion and poor EEG.",
      "我把脑电严重度保持在零，然后调高运动量。热力图会显示规则强度的变化。运动量达到最大时，分数降至零点五。这让运动能降低可信度，同时仍能和脑电质量差区分开。"),
-    ("37–60 s", "On the synthetic benchmark, the fixed threshold and two-input model both reach eighty-seven point five percent accuracy. The old max model scores higher under our expected labels. Turning motion off changes all motion-only decisions to Use. The table also shows the miss rate. These outcomes depend on the injections and labels I designed.",
-     "在合成基准上，固定阈值和双输入模型的准确率都是百分之八十七点五。按我们设定的预期标签，旧 max 模型得分更高。关闭运动后，所有仅头动片段都改判为可用。表里也列出了漏检率。这些结果取决于我设计的干扰和标签。"),
+    ("37–60 s", "On this synthetic benchmark, the fixed threshold and two-input model have the same binary accuracy. The old max model scores higher under our expected labels. Turning motion off changes all motion-only decisions to Use. The table also shows the miss rate. These outcomes depend on the injections and labels I designed.",
+     "在这个合成基准上，固定阈值和双输入模型的二分类准确率相同。按我们设定的预期标签，旧 max 模型得分更高。关闭运动后，所有仅头动片段都改判为可用。表里也列出了漏检率。这些结果取决于我设计的干扰和标签。"),
 ]
 SCREEN_CUES = [
     "Show only the executed Worked example cell. / 展示已运行的数值例子单元。",
