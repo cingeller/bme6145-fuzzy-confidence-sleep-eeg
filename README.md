@@ -78,21 +78,31 @@ The project-defined binary expectation is **clean → USE** and **interference �
 
 Motion ablation changed **192/192 motion-only decisions**, each from DOWN-WEIGHT to USE. It changed **0/192** decisions in each other category. The legacy max model scored highest by the binary benchmark rule and flagged all motion-only epochs. The two-input model's distinctive behavior is to down-weight motion-only epochs while retaining the reason, rather than treating motion alone as severe EEG contamination. No superiority claim follows from these labels.
 
+The two-input model provides a graded confidence value and a trace of the rules behind each action. These are the benefits demonstrated here; the benchmark does not show an accuracy advantage.
+
 See the [per-type baseline counts](evidence/baseline_counts.csv), [ablation transitions](evidence/ablation_transitions.csv), and [metrics](evidence/baseline_metrics.csv).
 
 ### Injection strength and runtime
 
-Each interference family uses 20 evenly spaced strengths from zero to its own maximum and 20 fixed seeds per level. Lines show the mean and shaded bands show one sample standard deviation. The composition and maxima are specified in [evaluate.py](evaluate.py).
+Each interference family uses 20 evenly spaced strengths from zero to its own maximum and 20 fixed seeds per level. Lines show the mean and shaded bands show one sample standard deviation. The composition and maxima are specified in [benchmark.py](benchmark.py).
 
 ![Synthetic strength response](docs/figures/strength_curve.png)
 
 ![Rule heatmap shown in the notebook](docs/figures/colab_interaction_preview.png)
 
-Locally measured with a 12th Gen Intel Core i7-12700H, Python 3.13.9 and NumPy 2.3.5 on 77 valid epochs. Feature extraction median/p95 was **1.131600/1.868480 ms**, and cache-cold scoring median/p95 was **0.083700/0.174240 ms**. Timing excludes data generation, CSV I/O, and cache clearing itself. These are local measurements. The notebook reports its own runtime.
+All four methods use the same 20 noise draws at each strength. The three fuzzy curves show mean confidence ± one sample SD. Fixed threshold has no confidence score: the solid staircase shows a single seed's binary acceptance (USE = 1, FLAG = 0), and the dotted staircase shows the mean fraction accepted across seeds. Intermediate values on that dotted line are proportions, not fuzzy scores.
 
-    python evaluate.py --epochs 960
+![Method comparison for EMG plus motion](docs/figures/methods_emg_motion.png)
 
-This command regenerates the evaluation CSVs and figures. The [timing summary](evidence/timing.csv), [per-epoch times](evidence/timing_epochs.csv), and [strength summary](evidence/strength_curve.csv) are committed.
+![Method comparison for line noise](docs/figures/methods_line_noise.png)
+
+![Method comparison for motion only](docs/figures/methods_motion_only.png)
+
+Locally measured with a 12th Gen Intel Core i7-12700H, Python 3.13.9 and NumPy 2.3.5 on 77 valid epochs. Feature extraction median/p95 was **1.251900/2.354820 ms**, and cache-cold scoring median/p95 was **0.078900/0.212780 ms**. Timing excludes data generation, CSV I/O, and cache clearing itself. These are local measurements. The notebook reports its own runtime.
+
+    python benchmark.py --epochs 960
+
+This command regenerates the evaluation CSVs and figures. The [timing summary](evidence/timing.csv), [per-epoch times](evidence/timing_epochs.csv), [strength summary](evidence/strength_curve.csv), and [four-method sweep](evidence/comparison_strengths.csv) are committed.
 
 ## Submission materials
 

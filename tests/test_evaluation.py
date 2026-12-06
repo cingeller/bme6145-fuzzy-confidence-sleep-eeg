@@ -1,6 +1,6 @@
 import numpy as np
 
-import evaluate as benchmark
+import benchmark
 
 
 def test_motion_only_ablation_and_baselines():
@@ -42,3 +42,11 @@ def test_live_replay_isolates_motion_when_eeg_is_clean():
     assert benchmark.compare(clean)["two_input"] == "USE"
     assert benchmark.compare(moving)["two_input"] == "DOWN-WEIGHT"
     assert benchmark.compare(moving)["no_motion"] == "USE"
+
+
+def test_comparison_values_distinguish_binary_and_fuzzy_outputs():
+    _, raw = benchmark.demo_epoch("motion_only", 1)
+    np.testing.assert_allclose(
+        [benchmark.comparison_value(name, raw) for name in benchmark.METHODS],
+        [.5, .9583740234375, 0, .0416259765625],
+    )

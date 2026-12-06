@@ -111,6 +111,66 @@ def sweep():
     return rows
 
 
+def comparison_value(method, raw):
+    normalized, _, confidence, _ = score(raw)
+    if method == "two_input":
+        return confidence
+    if method == "no_motion":
+        return infer(float(normalized[:3].max()), 0.0)[1]
+    if method == "legacy_max":
+        return legacy_confidence(normalized)
+    if method == "fixed_threshold":
+        return float(not np.any(raw > FIXED))
+    raise ValueError(f"Unknown comparison method: {method}")
+
+
+def compare_strengths():
+    rows = []
+    for kind in INTERFERENCE:
+        for fraction in np.linspace(0, 1, 20):
+            amplitude = MAXIMUM[kind]*fraction
+            samples = [extract(synthetic_epoch(kind, amplitude, np.random.default_rng(seed)), 50)
+                       for seed in range(7000, 7020)]
+            for method in METHODS:
+                values = np.array([comparison_value(method, raw) for raw in samples])
+                rows.append((kind, method, fraction, amplitude, values.mean(), values.std(ddof=1), values[0]))
+    return rows
+
+
+def save_comparison_csv(rows, path):
+    write(path, ("injection", "method", "fraction", "amplitude", "mean", "sd", "seed_7000"),
+          [(k, m, *(f"{v:.8f}" for v in values)) for k, m, *values in rows])
+
+
+def save_comparison_plots(rows, folder):
+    import matplotlib.pyplot as plt
+    folder.mkdir(parents=True, exist_ok=True)
+    outputs = []
+    for kind in INTERFERENCE:
+        fig, ax = plt.subplots(figsize=(7.6, 4.2))
+        for method in METHODS:
+            x, _, avg, sd, first = np.array([r[2:] for r in rows if r[:2] == (kind, method)]).T
+            if method == "fixed_threshold":
+                ax.step(x, first, where="mid", color="#b45309", label="fixed threshold: seed 7000 (binary)")
+                ax.step(x, avg, where="mid", color="#b45309", alpha=.55, linestyle=":",
+                        label="fixed threshold: mean USE fraction")
+            else:
+                line, = ax.plot(x, avg, label=method.replace("_", " "))
+                ax.fill_between(x, np.clip(avg-sd, 0, 1), np.clip(avg+sd, 0, 1),
+                                alpha=.15, color=line.get_color())
+        for threshold in THRESHOLDS:
+            ax.axhline(threshold, linestyle="--", color="#64748b", linewidth=.75)
+        ax.set(xlabel="Fraction of injection maximum", ylabel="Confidence / binary acceptance",
+               ylim=(-.03, 1.03), title=f"Synthetic comparison: {kind.replace('_', ' ')}")
+        ax.legend(frameon=False, fontsize=8, loc="best")
+        fig.tight_layout()
+        path = folder/f"methods_{kind}.png"
+        fig.savefig(path, dpi=160)
+        plt.close(fig)
+        outputs.append((kind, path))
+    return outputs
+
+
 def cpu_model():
     if Path("/proc/cpuinfo").is_file():
         for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
@@ -230,13 +290,18 @@ def main():
     result = evaluate(extract_recording(synthetic_recording(args.epochs)))
     curve, timing = sweep(), measure()
     save_benchmark(args.output, result, curve, timing)
+    comparison = compare_strengths()
+    save_comparison_csv(comparison, args.output/"comparison_strengths.csv")
     print("Synthetic data, not real recordings")
     for filename in ("baseline_counts.csv","ablation.csv","baseline_metrics.csv","timing.csv"):
         print(filename, (args.output/filename).read_text(encoding="utf-8"), sep="\n")
+    print(f"Comparison sweep: {len(comparison)} rows ({len(INTERFERENCE)} injections, "
+          f"{len(METHODS)} methods, 20 strengths, 20 seeds)")
     figures = ROOT/"docs"/"figures"
     figures.mkdir(parents=True, exist_ok=True)
     plot_strength(curve).savefig(figures/"strength_curve.png", dpi=160)
     rule_view(0,1).savefig(figures/"colab_interaction_preview.png", dpi=150)
+    save_comparison_plots(comparison, figures)
 
 
 if __name__ == "__main__":
