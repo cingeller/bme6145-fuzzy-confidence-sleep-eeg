@@ -106,7 +106,7 @@ This command regenerates the evaluation CSVs and figures. The [timing summary](e
 
 ## Submission materials
 
-The [deliverables](deliverables/) directory contains the [editable deck](deliverables/BME6145_final.pptx) and [one-minute bilingual script](deliverables/BME6145_bilingual_script.docx). After uploading the video, set its YouTube URL in [tools/build_deck.py](tools/build_deck.py), rebuild the deck, and replace the published file at the same path. Replace the copyright holder placeholder in [LICENSE](LICENSE).
+The [editable report](deliverables/BME6145_final.pptx) is in `deliverables/`. The quickest review path is the [notebook](notebooks/demo.ipynb) and the [core scorer](bme6145_scoring_demo.py). The separate `benchmark.py` compares models, `tests/` verifies behavior, `evidence/` holds the result CSVs, and `docs/` and `tools/` document and reproduce the figures and deck. After uploading the video, set its YouTube URL in [tools/build_deck.py](tools/build_deck.py) and replace the published file at the same path. Replace the copyright holder placeholder in [LICENSE](LICENSE).
 
 ## References
 

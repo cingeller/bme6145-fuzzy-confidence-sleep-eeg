@@ -1,6 +1,7 @@
 """Build the editable PowerPoint and timed bilingual speaker script."""
 import csv
 from io import BytesIO
+from os import getenv
 from pathlib import Path
 import sys
 
@@ -11,6 +12,7 @@ from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
+from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,6 +86,10 @@ def page(deck, section, title=None):
         label(s, section, .76, .43, 11.8, .33, 14, TEAL, True)
     if title:
         label(s, title, .76, 1.01, 12.0, .74, 35, WHITE, True)
+    transition = OxmlElement("p:transition")
+    transition.set("spd", "fast")
+    transition.append(OxmlElement("p:fade"))
+    s._element.insert_element_before(transition, "p:timing", "p:extLst")
     return s
 
 
@@ -133,7 +139,13 @@ def main():
     d.slide_width, d.slide_height = Inches(13+1/3), Inches(7.5)
     s = page(d, "BME6145  /  FUZZY LOGIC")
     label(s, "Fuzzy Confidence Scoring\nfor Wearable Sleep EEG", .76, 1.37, 11.6, 2.05, 48, WHITE, True)
-    label(s, "From overnight EEG and head motion to a traceable quality report", .80, 3.78, 11.6, .6, 24, TEAL)
+    label(s, "From overnight EEG and head motion to a traceable quality report", .80, 3.63, 11.6, .6, 24, TEAL)
+    panel(s, .78, 5.00, 4.46, 1.23)
+    label(s, "WANG Xinhui", 1.02, 5.23, 3.9, .42, 24, WHITE, True)
+    student_id = getenv("BME6145_STUDENT_ID")
+    if student_id:
+        label(s, f"Student ID  {student_id}", 1.04, 5.79, 3.86, .29, 15, GRAY)
+    pic(s, "pipeline.gif", 6.20, 4.46, 6.20)
 
     s = page(d, "BACKGROUND  /  LITERATURE GAP", "Head motion adds context to sleep EEG quality")
     panel(s, .76, 2.07, 5.65, 2.58)
@@ -165,6 +177,13 @@ def main():
     label(s, "Product AND → sum by consequent → clip → max → 257-point centroid", .83, 6.45, 11.68, .39, 17, GRAY)
     label(s, "Flag: C < 0.40   |   Down-weight: 0.40 ≤ C < 0.65   |   Use: C ≥ 0.65", .83, 6.95, 11.68, .35, 16, TEAL)
 
+    s = page(d, "METHOD  /  RULE GEOMETRY", "Motion matters most when EEG severity is low")
+    pic(s, "membership_scan.gif", .78, 2.12, 6.29)
+    pic(s, "rule_surface.png", 7.27, 2.08, 5.15)
+    label(s, "Moving input → changing membership", .86, 5.86, 6.20, .40, 18, TEAL, True)
+    label(s, "Computed confidence across e and m", 7.31, 5.86, 5.13, .40, 18, TEAL, True)
+    label(s, "Overlapping memberships activate several rules. A high EEG severity pushes confidence low across the motion axis.", .86, 6.47, 11.75, .60, 18, GRAY)
+
     s = page(d, "RESULTS  /  SYNTHETIC ONLY", "Evaluation on a synthetic benchmark")
     label(s, "Synthetic data, not real recordings  /  960 epochs  /  768 scored in binary metrics", .80, 1.87, 11.75, .40, 18, TEAL)
     metrics = {r["method"]: r for r in read("baseline_metrics.csv")}
@@ -185,6 +204,21 @@ def main():
     label(s, "No decision changes in the other four injection groups.", .85, 4.45, 5.75, .73, 18, GRAY)
     pic(s, "colab_interaction_preview.png", 6.92, 2.02, 5.38)
     label(s, "Notebook rule view preview  /  e = 0, m = 1", 7.00, 5.66, 5.30, .51, 15, GRAY)
+
+    s = page(d, "EVALUATION  /  DECISIONS AND SENSITIVITY", "The high-band bound changed the most decisions")
+    rows = [("Synthetic injection", "Use", "Down-weight", "Flag")]
+    names = {"clean": "Clean", "emg_motion": "EMG + motion", "line_noise": "Line noise",
+             "missing_sample": "Missing sample", "motion_only": "Motion only"}
+    for row in read("counts.csv"):
+        rows.append((names[row["injected_label"]], row["USE"], row["DOWN-WEIGHT"], row["FLAG"]))
+    table(s, rows, [1.00, 3.45, 4.33, 6.00], [2.3, .8, 1.55, .67], 2.32, .54, 16)
+    sensitivity = read("sensitivity.csv")
+    biggest = max(sensitivity, key=lambda row: int(row["changed"]))
+    panel(s, 7.15, 2.28, 5.18, 4.10)
+    label(s, f"{biggest['changed']} / {biggest['all_epochs']}", 7.43, 2.62, 4.55, .82, 38, TEAL, True)
+    label(s, "decisions changed when the upper high-band ratio bound increased by 20%.", 7.43, 3.61, 4.52, .97, 20)
+    label(s, "The ±0.05 decision-cutoff sweeps changed zero decisions on this record.", 7.43, 4.92, 4.52, 1.04, 18, GRAY)
+    label(s, "960 synthetic epochs. Each sensitivity run changes one setting at a time.", .90, 6.64, 11.75, .38, 17, GRAY)
 
     s = page(d, "IMPLEMENTATION  /  TIMING AND MEMORY", "Feature extraction dominates local runtime")
     timing = {r["stage"]: r for r in read("timing.csv")}
