@@ -19,29 +19,23 @@ from bme6145_scoring_demo import score
 
 # Replace all three values in one place before rebuilding for submission.
 URLS = {"YouTube": "<YOUTUBE_URL>", "GitHub": "<GITHUB_URL>", "PPT": "<PPT_URL>"}
+COLAB_URL = "https://colab.research.google.com/github/cingeller/bme6145-fuzzy-confidence-sleep-eeg/blob/main/notebooks/demo.ipynb"
 FIG = ROOT / "docs" / "figures"
 EXPORT = ROOT / "exports"
 BG, WHITE, TEAL, GRAY, AMBER = "0B1220", "F7F9FC", "2DD4BF", "B5C1CF", "F59E0B"
 
 SCRIPT = [
-    ("0–4 s", "This project grades wearable sleep EEG quality.", "这个项目评估可穿戴睡眠脑电的信号质量。"),
-    ("4–10 s", "Muscle activity distorts EEG. Head motion can help identify segments that deserve review.", "肌肉活动会使脑电失真。头部运动有助于找出需要复核的片段。"),
-    ("10–18 s", "The program analyzes synchronized data in thirty-second windows. It separates EEG severity from motion and evaluates both inputs using nine rules.", "程序按三十秒分段处理同步数据，把脑电严重程度和运动强度分开，再用九条规则综合判断。"),
-    ("18–30 s", "Strong motion can lower confidence when EEG cues are clean. Worsening either input cannot raise the score. The worked example gives zero point four three six.", "脑电线索干净时，强烈头动也能降低可信度。任一输入变差都不会提高分数。算例得分为零点四三六。"),
-    ("30–50 s", "The simulated night tests clean signals, muscle and motion artifacts, line noise, missing samples, and motion alone. The program flags gaps and continues scoring. Normal sleep events can raise kurtosis, and the bounds and thresholds still need validation.", "模拟整夜记录覆盖干净信号、肌电与头动、工频干扰、缺样和仅头动。程序标记缺样并继续评分。正常睡眠事件也可能推高峰度，上下界和阈值还有待验证。"),
-    ("50–57 s", "The report gives each segment a decision and records which rules fired, so downstream analysis can focus its review.", "报告给每段记录判定动作及触发规则，方便下游分析有针对性地复核。"),
-    ("57–58 s", "", ""),
-    ("58–60 s", "The repository contains the reproducible workflow.", "仓库里提供可复现的运行流程。"),
+    ("0–17 s", "This notebook scores wearable sleep EEG with two inputs. Here, normalized EEG severity and motion are both zero point seven five. Four rules fire at one quarter each, and the output is zero point four three six, so this epoch is down-weighted.",
+     "这个 Notebook 用两个输入评估睡眠脑电质量。这里归一化脑电严重度和运动量都是零点七五。四条规则各激活零点二五，得到零点四三六，因此建议降权。"),
+    ("17–37 s", "I keep EEG severity at zero and raise motion. Watch the rule weights change on the heatmap. At maximum motion, the score drops to one half. That lowers confidence while keeping a separate distinction between head motion and poor EEG.",
+     "我把脑电严重度保持在零，然后调高运动量。热力图会显示规则强度的变化。运动量达到最大时，分数降至零点五。这让运动能降低可信度，同时仍能和脑电质量差区分开。"),
+    ("37–60 s", "On the synthetic benchmark, the fixed threshold and two-input model both reach eighty-seven point five percent accuracy. The old max model scores higher under our expected labels. Turning motion off changes all motion-only decisions to Use. The table also shows the miss rate. These outcomes depend on the injections and labels I designed.",
+     "在合成基准上，固定阈值和双输入模型的准确率都是百分之八十七点五。按我们设定的预期标签，旧 max 模型得分更高。关闭运动后，所有仅头动片段都改判为可用。表里也列出了漏检率。这些结果取决于我设计的干扰和标签。"),
 ]
 SCREEN_CUES = [
-    "Show the repository and open bme6145_scoring_demo.py. / 展示仓库并打开源码。",
-    "Search for def extract, then point at the EEG and motion feature extraction. / 定位 def extract，指出特征提取。",
-    "Point to score(), e and m, and RULE_TABLE. / 指向 score()、两个输入和规则矩阵。",
-    "Run the script with no options and point at 0.436 → DOWN-WEIGHT. / 无参数运行，指向终端得分和判定。",
-    "Run the prefilled sample command below and open sample_quality.csv. / 执行预先粘贴的小样本命令，打开结果。",
-    "Point at confidence, decision, reason and r1–r9. / 指向分数、判定、原因和九条规则强度。",
-    "Keep the CSV on screen. / 停留在 CSV。",
-    "Show the GitHub repository URL. / 展示 GitHub 仓库地址。",
+    "Show only the executed Worked example cell. / 展示已运行的数值例子单元。",
+    "Show Interactive rules. Fix e=0, move m from 0 to 1, and point at the rule weights. / 固定 e=0，将 m 从 0 调到 1，指向规则强度。",
+    "Show the metrics table in Ablation and baselines. / 展示消融与基线对比单元中的指标表。",
 ]
 
 
@@ -162,28 +156,32 @@ def main():
     label(s, f"Medium and Low confidence sets each clip at 0.50. Centroid {c:.6f} → Down-weight.", 7.64, 4.96, 4.91, .97, 17)
     label(s, "Product AND → sum by consequent → clip → max → 257-point centroid", .83, 6.45, 11.68, .39, 17, GRAY)
 
-    s = page(d, "RESULTS  /  ANALYTICAL RAM", "Synthetic sanity check")
-    label(s, "Synthetic data, not real recordings  /  960 × 30 s  /  Seed 6145", .79, 1.88, 11.68, .41, 19, TEAL)
-    counts=read("counts.csv")
-    names={"clean":"Clean","emg_motion":"EMG + motion","line_noise":"Line noise",
-           "missing_sample":"Missing sample","motion_only":"Motion only"}
-    table(s, [("Injection","USE","DOWN-WEIGHT","FLAG")]+[
-        (names[row["injected_label"]],row["USE"],row["DOWN-WEIGHT"],row["FLAG"]) for row in counts],
-        [.87,3.04,4,5.85], [2.08,.81,1.74,.64], 2.59,.48,15)
-    sensitivity=read("sensitivity.csv")
-    bounds=max((r for r in sensitivity if "threshold" not in r["scenario"]),key=lambda r:int(r["changed"]))
-    cuts=max((r for r in sensitivity if "threshold" in r["scenario"]),key=lambda r:int(r["changed"]))
-    label(s, "Sensitivity  /  one change at a time", 7.02, 2.60, 5.43, .38, 20, TEAL, True)
-    label(s, f"Each bound ±20%: up to {int(bounds['changed'])*100/960:.2f}% changed\nEach threshold ±0.05: up to {int(cuts['changed'])*100/960:.2f}% changed", 7.02, 3.13, 5.43, .99, 18)
-    label(s, "Thresholds 0.40 / 0.65: expert-designed assumption", 7.02, 4.30, 5.43, .59, 16, GRAY)
-    label(s, "Analytical raw + complex FFT RAM  /  int16 92 KiB  /  float32 184 KiB", .83, 5.69, 11.68, .4, 18, TEAL)
-    label(s, "128 KiB fixed-point and 256 KiB float candidates. Smaller devices need buffer reduction.", .83, 6.34, 11.68, .54, 17)
+    s = page(d, "RESULTS  /  SYNTHETIC ONLY", "Evaluation on a synthetic benchmark")
+    label(s, "Synthetic data, not real recordings  /  960 epochs  /  768 scored in binary metrics", .80, 1.87, 11.75, .40, 18, TEAL)
+    metrics = {r["method"]: r for r in read("baseline_metrics.csv")}
+    entries = [("Method", "Accuracy", "Miss", "False alarm")]
+    for key, name in (("two_input","Two inputs"),("fixed_threshold","Fixed threshold"),("legacy_max","Legacy max")):
+        r = metrics[key]
+        entries.append((name, *(f"{float(r[k]):.2%}" for k in ("accuracy","miss_rate","false_alarm_rate"))))
+    table(s, entries, [.88,2.73,3.98,5.03], [1.8,1.2,1.0,1.35], 2.64,.55,15)
+    label(s, "The legacy max model leads on these binary labels.", .83, 5.12, 5.55, .70, 17, GRAY)
+    pic(s, "strength_curve.png", 6.67, 2.36, 5.75)
+    label(s, "Limit: designed injections also define the expected outcomes; no real-data validation.", .84, 6.60, 11.67, .52, 17, AMBER)
+
+    s = page(d, "ABLATION  /  COLAB", "Motion changes decisions when EEG is clean")
+    changes = {r["injected_label"]: r for r in read("ablation.csv")}
+    hits = changes["motion_only"]
+    label(s, f"{hits['changed']} / {hits['epochs']} motion-only epochs", .83, 2.10, 5.99, .62, 26, TEAL, True)
+    label(s, "With motion: DOWN-WEIGHT\nMotion set to zero: USE", .85, 3.05, 5.80, 1.00, 22)
+    label(s, "No decision changes in the other four injection groups.", .85, 4.45, 5.75, .73, 18, GRAY)
+    pic(s, "colab_interaction_preview.png", 6.92, 2.02, 5.38)
+    label(s, "Notebook rule view preview  /  e = 0, m = 1", 7.00, 5.66, 5.30, .51, 15, GRAY)
 
     s = page(d, "CONCLUSION", "Every decision leaves a rule trace")
     label(s, "Impact", .83, 2.31, 2.4, .4, 23, TEAL, True)
-    label(s, "An overnight quality report lets downstream analysis weight usable epochs and review flagged intervals.", .83, 2.95, 11.3, .92, 25)
+    label(s, "The report distinguishes motion-only caution from severe EEG interference and shows which rules fired.", .83, 2.95, 11.3, .92, 25)
     label(s, "Limitation", .83, 4.40, 3.3, .4, 23, AMBER, True)
-    label(s, "K-complexes and slow-wave transients can elevate kurtosis, and the design needs validation on annotated recordings.", .83, 5.01, 11.3, .99, 24)
+    label(s, "Synthetic labels, expert rules and cutoffs all need testing on real recordings, including normal sleep events.", .83, 5.01, 11.3, .99, 24)
 
     s = page(d, "REFERENCES", "Four sources inform the project")
     for i, reference in enumerate([
@@ -204,27 +202,27 @@ def main():
             img.click_action.hyperlink.address = value
             link.click_action.hyperlink.address = value
 
+    colab = label(s, "Open in Google Colab", 5.04, 5.52, 3.70, .45, 15, TEAL)
+    colab.click_action.hyperlink.address = COLAB_URL
+
     doc=Document()
     normal=doc.styles["Normal"]
     normal.font.name="Arial"
     normal.font.size=WordPt(10.5)
     normal.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"),"Microsoft YaHei")
-    doc.add_heading("BME6145  |  一分钟代码演示",0)
-    for i, (s, (timing, en, zh)) in enumerate(zip(d.slides,SCRIPT),1):
-        s.notes_slide.notes_text_frame.text = en
+    doc.add_heading("BME6145  |  一分钟 Colab 演示",0)
+    doc.add_paragraph("录制前先执行 Run all，选 FAST。录制时不展示环境初始化。")
+    for i, (timing, en, zh) in enumerate(SCRIPT,1):
         cue=doc.add_paragraph(f"{timing}   {SCREEN_CUES[i-1]}")
         cue.runs[0].bold=True
         cue.paragraph_format.keep_with_next=True
         if en:
             doc.add_paragraph(en).paragraph_format.keep_with_next=True
             doc.add_paragraph(zh)
-    doc.add_paragraph("Recording commands / 录屏前准备好这两条命令")
-    doc.add_paragraph("python bme6145_scoring_demo.py")
-    doc.add_paragraph("python bme6145_scoring_demo.py --recording evidence/sample_night.csv --output sample_quality.csv")
     count=sum(len(en.split()) for _,en,_ in SCRIPT)
     if not 130 <= count <= 150:
         raise RuntimeError(f"Expected 130–150 English words, got {count}")
-    print(f"English narration: {count} words; eight slides")
+    print(f"English narration: {count} words; nine slides")
     doc.save(EXPORT/"BME6145_bilingual_script.docx")
     d.save(EXPORT/"BME6145_final.pptx")
 

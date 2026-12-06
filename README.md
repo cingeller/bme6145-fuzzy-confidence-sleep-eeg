@@ -2,6 +2,10 @@
 
 BME6145 course project. The program turns synchronized overnight EEG and head-motion samples into a 30-second quality report. It records the score, decision, and strength of each active rule.
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/cingeller/bme6145-fuzzy-confidence-sleep-eeg/blob/main/notebooks/demo.ipynb)
+
+Open [the notebook](notebooks/demo.ipynb) and select **Runtime → Run all**. FAST streams 96 epochs, FULL streams 960. The notebook clones this public repository and requires no package installation. It generates the benchmark in memory; the standalone CSV generator is optional.
+
 ## Method
 
 Use **e**, the largest of three normalized EEG cues, and **m**, normalized head-motion RMS. Both inputs use Low = max(1−2x,0), Medium = 1−|2x−1|, and High = max(2x−1,0).
@@ -57,7 +61,38 @@ Each bound was varied individually by ±20%, and each cutoff individually by ±0
 
 ### Limitations
 
-K-complexes and slow-wave transients may raise kurtosis and lower confidence. The rules, feature bounds, and 0.40/0.65 cutoffs are expert-designed assumptions. No real EEG or clinical validation has been performed. This course project is not a medical device and must not be used in clinical care.
+K-complexes and slow-wave transients may raise kurtosis and lower confidence. I designed the synthetic injections and defined the expected labels. The evaluation is circular: the same injection labels define the expected actions, so agreement measures consistency with this constructed benchmark. Rules, feature bounds, and 0.40/0.65 cutoffs are expert-designed assumptions. No real EEG or clinical validation has been performed. This course project is not a medical device and must not be used in clinical care.
+
+## Synthetic benchmark comparison
+
+All methods use the same synthetic epochs and the same missing-sample guard. The fixed baseline flags when any raw feature is **strictly greater** than its expert-bound midpoint: high-band ratio **0.20**, kurtosis **6**, line-noise ratio **0.105**, or dynamic RMS **0.08 g**. Midpoints are a simple untuned reference on the same scale. The legacy baseline is the previous one-input three-rule max model. The ablation keeps the two-input model and forces its normalized motion input to zero.
+
+The project-defined binary expectation is **clean → USE** and **interference → DOWN-WEIGHT or FLAG**. Accuracy is correct/scored, miss rate is interference predicted USE/interference, and false-alarm rate is clean predicted non-USE/clean. Missing samples are reported separately and excluded from these denominators.
+
+| Method | Accuracy | Miss rate | False alarms |
+|---|---:|---:|---:|
+| Two inputs | 672/768 (87.50%) | 96/576 (16.67%) | 0/192 |
+| Motion off | 480/768 (62.50%) | 288/576 (50.00%) | 0/192 |
+| Fixed threshold | 672/768 (87.50%) | 96/576 (16.67%) | 0/192 |
+| Legacy max | 768/768 (100.00%) | 0/576 | 0/192 |
+
+Motion ablation changed **192/192 motion-only decisions**, each from DOWN-WEIGHT to USE. It changed **0/192** decisions in each other category. The legacy max model scored highest by the binary benchmark rule and flagged all motion-only epochs. The two-input model's distinctive behavior is to down-weight motion-only epochs while retaining the reason, rather than treating motion alone as severe EEG contamination. No superiority claim follows from these labels.
+
+See the [per-type baseline counts](evidence/baseline_counts.csv), [ablation transitions](evidence/ablation_transitions.csv), and [metrics](evidence/baseline_metrics.csv).
+
+### Injection strength and runtime
+
+Each interference family uses 20 evenly spaced strengths from zero to its own maximum and 20 fixed seeds per level. Lines show the mean and shaded bands show one sample standard deviation. The composition and maxima are specified in [evaluate.py](evaluate.py).
+
+![Synthetic strength response](docs/figures/strength_curve.png)
+
+![Rule heatmap shown in the notebook](docs/figures/colab_interaction_preview.png)
+
+Locally measured with a 12th Gen Intel Core i7-12700H, Python 3.13.9 and NumPy 2.3.5 on 77 valid epochs. Feature extraction median/p95 was **1.131600/1.868480 ms**, and cache-cold scoring median/p95 was **0.083700/0.174240 ms**. Timing excludes data generation, CSV I/O, and cache clearing itself. These are local measurements. The notebook reports its own runtime.
+
+    python evaluate.py --epochs 960
+
+This command regenerates the evaluation CSVs and figures. The [timing summary](evidence/timing.csv), [per-epoch times](evidence/timing_epochs.csv), and [strength summary](evidence/strength_curve.csv) are committed.
 
 ## Submission materials
 

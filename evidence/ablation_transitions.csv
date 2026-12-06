@@ -1,0 +1,7 @@
+injected_label,with_motion,without_motion,count
+clean,USE,USE,192
+emg_motion,USE,USE,96
+line_noise,FLAG,FLAG,192
+missing_sample,FLAG,FLAG,192
+motion_only,DOWN-WEIGHT,USE,192
+emg_motion,FLAG,FLAG,96

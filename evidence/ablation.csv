@@ -1,0 +1,6 @@
+injected_label,changed,epochs
+clean,0,192
+emg_motion,0,192
+line_noise,0,192
+missing_sample,0,192
+motion_only,192,192
