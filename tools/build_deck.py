@@ -31,20 +31,17 @@ EXPORT = ROOT / "exports"
 BG, WHITE, TEAL, GRAY, AMBER = "0B1220", "F7F9FC", "2DD4BF", "B5C1CF", "F59E0B"
 
 SCRIPT = [
-    ("0–12 s", "This Colab notebook evaluates sleep EEG quality using EEG severity and head motion. The worked example shows four active rules and gives a confidence score of zero point four three six, which means the epoch is down-weighted.",
-     "这个 Colab 笔记本结合脑电严重度和头部运动评估睡眠脑电质量。数值例子有四条规则被激活，可信度为零点四三六，因此该片段被降权。"),
-    ("12–42 s", "Now I replay one synthetic epoch. I select motion only and move the intensity from zero to one hundred percent. The EEG trace stays the same, while the acceleration trace grows. The two-input model switches from Use to Down-weight. Turning motion off keeps Use, while the fixed threshold and old max rules flag the segment.",
-     "现在我重放一个合成片段。选仅头动，将强度从百分之零调到百分之一百。脑电波形保持不变，加速度波形变大。双输入模型从可用变为降权。关闭头动后仍然可用，固定阈值和旧 max 规则则会标记该片段。"),
-    ("42–52 s", "Next I switch the injection to line noise. The EEG itself now triggers a flag even with motion turned off.",
-     "接下来我把干扰切为工频噪声。即使关闭头动，脑电信号本身也会触发标记。"),
-    ("52–60 s", "On synthetic labels, legacy max scores higher. The two-input model gives motion alone its own action and rule trace.",
-     "按合成标签，旧 max 模型得分更高。双输入模型对仅头动给出独立动作和规则记录。"),
+    ("0–12 s", "This notebook scores sleep EEG quality from EEG and head motion. Four rules fire here, giving a confidence of zero point four three six: down-weight.",
+     "这个笔记本结合脑电与头动评估睡眠脑电质量。这里有四条规则触发，可信度为零点四三六，决策是降权。"),
+    ("12–32 s", "In this synthetic replay, turning up head motion leaves the EEG unchanged. The two-input model switches from Use to Down-weight. With motion disabled, the same epoch stays at Use. The rule strengths show how the motion input changes the decision.",
+     "这个合成回放中，提高头动强度不会改变脑电波形。双输入模型从可用变为降权。关闭头动输入，同一片段仍判为可用。规则强度显示头动是如何改变决策的。"),
+    ("32–60 s", "Now I run the harder synthetic benchmark. It varies artifact strengths and holds out mixtures containing line noise. Genetic tuning adjusts the bounds and cutoffs. The same nine rules remain in the scorer. The Q fifteen check compares integer and floating-point inference across ten thousand two hundred and one input pairs. Every decision matched on this test grid. Validation on real sleep recordings is still needed.",
+     "现在运行更难的合成评估。它改变干扰强度，并将包含工频噪声的组合留作测试。遗传算法只调整归一化界限和决策阈值，评分仍使用相同的九条规则。Q15 检查在 10,201 对输入上对比整数和浮点推理，网格内决策全部一致。结果仍需用真实睡眠记录验证。"),
 ]
 SCREEN_CUES = [
-    "Show the executed Worked example. / 展示已运行的数值例子。",
-    "In Live replay, select Motion only and change intensity from 0% to 100%. / 选仅头动，强度从 0% 调到 100%。",
-    "Keep 100% and switch to Line noise. / 保持 100%，切到工频干扰。",
-    "Show the FAST baseline table. / 展示 FAST 基线对比表。",
+    "Run Worked example. / 运行数值例子。",
+    "In Live replay, move Motion only from 0% to 100%. / 仅头动强度从 0% 调到 100%。",
+    "Run cell 9, then show the result and Q15 line. / 运行第 9 节，展示结果与 Q15 输出。",
 ]
 
 
@@ -152,10 +149,10 @@ def main():
     s = page(d, "BME6145  /  FUZZY LOGIC")
     label(s, "Fuzzy Confidence Scoring\nfor Wearable Sleep EEG", .76, 1.37, 11.6, 2.05, 48, WHITE, True)
     label(s, "From overnight EEG and head motion to a traceable quality report", .80, 3.63, 11.6, .6, 24, TEAL)
-    panel(s, .78, 5.00, 4.46, 1.23)
-    label(s, "WANG Xinhui", 1.02, 5.23, 3.9, .42, 24, WHITE, True)
     student_id = getenv("BME6145_STUDENT_ID")
     if student_id:
+        panel(s, .78, 5.00, 4.46, 1.23)
+        label(s, "WANG Xinhui", 1.02, 5.23, 3.9, .42, 24, WHITE, True)
         label(s, f"Student ID  {student_id}", 1.04, 5.79, 3.86, .29, 15, GRAY)
     pic(s, "pipeline.gif", 6.20, 4.46, 6.20)
 
@@ -231,6 +228,20 @@ def main():
     label(s, "The ±0.05 decision-cutoff sweeps changed zero decisions on this record.", 7.43, 4.92, 4.52, 1.04, 18, GRAY)
     label(s, "960 synthetic epochs. Each sensitivity run changes one setting at a time.", .90, 6.64, 11.75, .38, 17, GRAY)
 
+    s = page(d, "HELD-OUT SYNTHETIC TEST", "Calibration reduced misses on held-out mixtures")
+    methods = {"expert": "Expert settings", "GA": "GA calibration", "no_motion": "No motion",
+               "legacy_max": "Legacy max", "fixed_threshold": "Fixed threshold"}
+    stress = {(r["method"], r["metric"]): r for r in read("stress_metrics.csv")}
+    rows = [("Method", "Accuracy (95% CI)", "Miss", "False alarm")]
+    for method, name in methods.items():
+        a, m, f = (stress[method, k] for k in ("accuracy", "miss_rate", "false_alarm"))
+        rows.append((name, f"{float(a['mean']):.1%} [{float(a['ci_low']):.1%}, {float(a['ci_high']):.1%}]",
+                     f"{float(m['mean']):.1%}", f"{float(f['mean']):.1%}"))
+    table(s, rows, [.99, 3.47, 6.86, 8.15], [2.4, 3.3, 1.2, 1.7], 2.62, .50, 17)
+    label(s, "50 seeds per configuration · 250 test epochs · seed bootstrap intervals", .89, 1.96, 11.65, .42, 18, TEAL)
+    label(s, "Training uses EMG and motion. The test artifacts all include mains noise, with shifted strengths. GA tunes bounds and cutoffs only.", .89, 5.94, 11.65, .74, 18, GRAY)
+    label(s, "All labels are assigned by the synthetic generator. Results depend on the chosen mixtures and decision target.", .89, 6.81, 11.65, .52, 16, AMBER)
+
     s = page(d, "IMPLEMENTATION  /  TIMING AND MEMORY", "Feature extraction dominates local runtime")
     timing = {r["stage"]: r for r in read("timing.csv")}
     label(s, "Measured per valid 30 s epoch", .88, 2.04, 6.5, .48, 22, TEAL, True)
@@ -243,6 +254,8 @@ def main():
     label(s, "Analytical buffer budget", 7.52, 2.04, 5.0, .48, 22, TEAL, True)
     label(s, "int16: 60 + 32 = 92 KiB\nfloat32: 120 + 64 = 184 KiB", 7.53, 2.82, 5.0, 1.01, 21)
     label(s, "Epoch samples + complex FFT workspace. Stack, I/O and scratch space are additional. Smaller SRAM needs reduced buffers or streaming.", 7.53, 4.16, 4.83, 1.66, 18, GRAY)
+    fixed = read("fixed_point.csv")[0]
+    label(s, f"Q15 inference: {int(fixed['points']):,} grid points · max score error {float(fixed['max_error']):.6f} · decisions agree {float(fixed['decision_agreement']):.1%}.", .89, 6.46, 11.65, .53, 17, TEAL)
 
     s = page(d, "CONCLUSION", "The score and its rule trace explain each decision")
     _, strengths, confidence, action = score([.275, 3, .01, .115])
@@ -260,10 +273,10 @@ def main():
 
     s = page(d, "REFERENCES", "Four sources inform the project")
     for i, reference in enumerate([
-        "Grosselin et al. (2019). Quality Assessment of Single-Channel EEG for Wearable Devices.",
-        "Agounad et al. (2022). Intelligent fuzzy system for automatic artifact detection and removal from EEG signals.",
-        "Versaci & La Foresta (2024). EEG Data Analysis Techniques for Precision Removal and Enhanced Alzheimer’s Diagnosis.",
-        "Systematic review of wearable EEG artifact detection, 2025.",
+        "Grosselin et al. (2019). Quality Assessment of Single-Channel EEG for Wearable Devices.  DOI 10.3390/s19030601",
+        "Agounad et al. (2022). Intelligent fuzzy system for automatic artifact detection and removal from EEG signals.  DOI 10.1016/j.jksuci.2022.09.020",
+        "Versaci & La Foresta (2024). EEG Data Analysis Techniques for Precision Removal and Enhanced Alzheimer’s Diagnosis.  DOI 10.3390/signals5020018",
+        "Systematic review of wearable EEG artifact detection, 2025.  DOI 10.3390/s25185770",
     ]):
         label(s, reference, .85, 2.12+.93*i, 11.55, .80, 20)
 
@@ -289,7 +302,7 @@ def main():
     normal.font.size=WordPt(10.5)
     normal.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"),"Microsoft YaHei")
     doc.add_heading("BME6145  |  一分钟 Colab 演示",0)
-    doc.add_paragraph("按 60 秒无声 Colab 录屏配音。视频使用 FAST 的 96 个片段，PPT 性能页引用 FULL 的 960 个片段。")
+    doc.add_paragraph("按 60 秒 Colab 演示配音。先在 FAST 模式初始化笔记本，用第 1、8、9 节录制。")
     for i, (timing, en, zh) in enumerate(SCRIPT,1):
         cue=doc.add_paragraph(f"{timing}   {SCREEN_CUES[i-1]}")
         cue.runs[0].bold=True
