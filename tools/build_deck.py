@@ -8,7 +8,7 @@ import sys
 from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt as WordPt
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageSequence
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -75,7 +75,19 @@ def panel(s, x, y, w, h):
 
 
 def pic(s, name, x, y, w):
-    return s.shapes.add_picture(str(FIG / name), Inches(x), Inches(y), width=Inches(w))
+    path = FIG / name
+    source = str(path)
+    if path.suffix == ".gif":
+        frames, delays = [], []
+        with Image.open(path) as gif:
+            for frame in ImageSequence.Iterator(gif):
+                frames.append(frame.convert("RGB"))
+                delays.append(max(20, round(frame.info.get("duration", 100) / 20) * 10))
+        source = BytesIO()
+        frames[0].save(source, format="GIF", save_all=True, append_images=frames[1:],
+                       duration=delays, loop=0, disposal=2)
+        source.seek(0)
+    return s.shapes.add_picture(source, Inches(x), Inches(y), width=Inches(w))
 
 
 def page(deck, section, title=None):
@@ -150,9 +162,9 @@ def main():
     s = page(d, "BACKGROUND  /  LITERATURE GAP", "Head motion adds context to sleep EEG quality")
     panel(s, .76, 2.07, 5.65, 2.58)
     panel(s, 6.73, 2.07, 5.83, 2.58)
-    label(s, "The problem", 1.02, 2.33, 4.9, .45, 23, TEAL, True)
+    label(s, "Why EEG quality drops", 1.02, 2.33, 4.9, .45, 23, TEAL, True)
     label(s, "Muscle activity and movement can distort an epoch. EEG features and head motion capture different cues.", 1.02, 3.00, 4.96, 1.36, 21)
-    label(s, "The project gap", 7, 2.33, 4.9, .45, 23, TEAL, True)
+    label(s, "What the IMU adds", 7, 2.33, 4.9, .45, 23, TEAL, True)
     label(s, "Combine EEG and motion in an overnight workflow that exposes the rules behind each quality decision.", 7, 3.00, 5.17, 1.36, 21)
     label(s, "One report row per 30 s epoch: time, features, confidence, decision, and rule strengths.", .80, 5.39, 11.7, .77, 22)
     label(s, "Prior work covers wearable EEG quality scoring and fuzzy artifact handling. Here, motion has its own rule axis.", .80, 6.27, 11.65, .65, 18, GRAY)
@@ -180,9 +192,8 @@ def main():
     s = page(d, "METHOD  /  RULE GEOMETRY", "Motion matters most when EEG severity is low")
     pic(s, "membership_scan.gif", .78, 2.12, 6.29)
     pic(s, "rule_surface.png", 7.27, 2.08, 5.15)
-    label(s, "Moving input → changing membership", .86, 5.86, 6.20, .40, 18, TEAL, True)
-    label(s, "Computed confidence across e and m", 7.31, 5.86, 5.13, .40, 18, TEAL, True)
-    label(s, "Overlapping memberships activate several rules. A high EEG severity pushes confidence low across the motion axis.", .86, 6.47, 11.75, .60, 18, GRAY)
+    label(s, "One input can belong to two fuzzy sets. Both memberships contribute to the rule strengths.", .86, 5.73, 6.05, 1.03, 18, GRAY)
+    label(s, "At high EEG severity, confidence stays low across all head-motion values.", 7.31, 5.73, 5.13, 1.03, 18, GRAY)
 
     s = page(d, "RESULTS  /  SYNTHETIC ONLY", "Evaluation on a synthetic benchmark")
     label(s, "Synthetic data, not real recordings  /  960 epochs  /  768 scored in binary metrics", .80, 1.87, 11.75, .40, 18, TEAL)
@@ -233,11 +244,19 @@ def main():
     label(s, "int16: 60 + 32 = 92 KiB\nfloat32: 120 + 64 = 184 KiB", 7.53, 2.82, 5.0, 1.01, 21)
     label(s, "Epoch samples + complex FFT workspace. Stack, I/O and scratch space are additional. Smaller SRAM needs reduced buffers or streaming.", 7.53, 4.16, 4.83, 1.66, 18, GRAY)
 
-    s = page(d, "CONCLUSION", "Every decision leaves a rule trace")
-    label(s, "Impact", .83, 2.31, 2.4, .4, 23, TEAL, True)
-    label(s, "The report distinguishes motion-only caution from severe EEG interference and shows which rules fired.", .83, 2.95, 11.3, .92, 25)
-    label(s, "Limitation", .83, 4.40, 3.3, .4, 23, AMBER, True)
-    label(s, "Expert-designed rules, bounds and cutoffs need testing on real recordings. K-complexes and slow waves may raise kurtosis.", .83, 5.01, 11.3, 1.37, 23)
+    s = page(d, "CONCLUSION", "The score and its rule trace explain each decision")
+    _, strengths, confidence, action = score([.275, 3, .01, .115])
+    active = [(f"R{i}", f"{w:.3f}") for i, w in enumerate(strengths, 1) if w > 0]
+    panel(s, .83, 2.10, 5.65, 4.78)
+    label(s, "Worked example · actual Colab output", 1.08, 2.39, 5.13, .43, 21, TEAL, True)
+    label(s, "Normalized EEG severity e = 0.75\nNormalized head motion m = 0.75", 1.09, 3.08, 5.07, .85, 18)
+    label(s, "Active rules: " + "   ".join(f"{r} {w}" for r, w in active), 1.09, 4.25, 5.10, .65, 16, GRAY)
+    label(s, f"C = {confidence:.6f}", 1.09, 5.14, 5.07, .57, 30, TEAL, True)
+    label(s, action, 1.12, 5.96, 5.03, .44, 20, AMBER, True)
+    label(s, "What the benchmark shows", 6.91, 2.39, 5.48, .43, 21, TEAL, True)
+    label(s, f"Motion changed {hits['changed']} of {hits['epochs']} motion-only decisions from USE to DOWN-WEIGHT. The report shows which rules fired for each scored epoch.", 6.91, 3.02, 5.50, 1.29, 18)
+    label(s, "What to verify on real recordings", 6.91, 4.70, 5.49, .54, 21, AMBER, True)
+    label(s, "Test the expert-set bounds against annotated sleep recordings. Normal K-complexes and slow waves may elevate kurtosis and lower confidence.", 6.91, 5.35, 5.49, 1.30, 18, GRAY)
 
     s = page(d, "REFERENCES", "Four sources inform the project")
     for i, reference in enumerate([
