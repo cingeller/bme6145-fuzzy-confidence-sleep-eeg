@@ -6,6 +6,7 @@ End-to-end demo: python bme6145_scoring_demo.py --synthetic
 Implementation checks: python bme6145_scoring_demo.py --self-check
 CSV input: python bme6145_scoring_demo.py --csv epoch.csv --mains 50
 Overnight recording: python bme6145_scoring_demo.py --recording night.csv --output quality.csv
+Labeled 8 h simulation: python bme6145_scoring_demo.py --generate-night evidence
 
 The CSV must contain 7,680 synchronized samples at 256 Hz with columns
 eeg,ax,ay,az. Accelerometer units are g. EEG units may be consistent arbitrary
@@ -15,6 +16,7 @@ import argparse
 from collections import Counter
 import csv
 import math
+from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import numpy as np
@@ -22,16 +24,32 @@ import numpy as np
 FS = 256
 SAMPLES = 30 * FS
 FFT_SIZE = 8192
+# Expert-designed assumptions, not fitted parameters. See the audit for rationale.
 BOUNDS = np.array([[.05, .35], [3, 9], [.01, .20], [.01, .15]])
-GRID = np.linspace(0, 1, 9)
-RULE_NAMES = ("R1 Low", "R2 Medium", "R3 Low", "R4 Low",
-              "R5 Medium", "R6 Medium", "R7 High")
+GRID = np.linspace(0, 1, 257)
+RULE_NAMES = ("R1 High", "R2 Medium", "R3 Low")
+THRESHOLDS = (.40, .65)  # Expert-designed decision assumptions.
 SIGNALS = ("eeg", "ax", "ay", "az")
 REPORT_FIELDS = (
     "epoch", "start_s", "end_s", "samples", "confidence", "decision", "reason",
     "high_band_ratio", "kurtosis", "line_noise_ratio", "imu_rms_g",
-    "active_rules", *(f"r{i}" for i in range(1, 8)),
+    "active_rules", *(f"r{i}" for i in range(1, 4)),
 )
+
+# Ordered, nonoverlapping interiors. The closed supports cover [0, 1].
+OUTPUT = np.array([np.maximum(8*GRID-7, 0),
+                   np.maximum(1-np.abs(GRID-.5)/.375, 0),
+                   np.maximum(1-8*GRID, 0)])
+WEIGHTS = np.ones_like(GRID)
+WEIGHTS[[0, -1]] = .5  # Trapezoidal endpoint weights.
+
+
+@lru_cache(maxsize=4096)
+def infer(severity):
+    rules = (max(1-2*severity, 0), 1-abs(2*severity-1), max(2*severity-1, 0))
+    aggregate = np.minimum(OUTPUT, np.asarray(rules)[:, None]).max(axis=0)
+    weighted = aggregate * WEIGHTS
+    return rules, float(GRID @ weighted / weighted.sum())
 
 
 def score(features):
@@ -41,20 +59,9 @@ def score(features):
         raise ValueError("Expected four finite features")
     lo, hi = BOUNDS.T
     x = np.clip((values - lo) / (hi - lo), 0, 1)
-    low = np.maximum(1 - 2*x, 0)
-    med = 1 - np.abs(2*x - 1)
-    high = np.maximum(2*x - 1, 0)
-    rules = np.array([
-        min(high[0], high[3]),
-        min(high[0], max(low[3], med[3])),
-        high[1], high[2], max(med), high[3], min(low),
-    ])
-    heights = np.array([max(rules[[0, 2, 3]]), max(rules[[1, 4, 5]]), rules[6]])
-    centers = np.array([.25, .50, .75])
-    triangles = np.maximum(1 - np.abs(GRID - centers[:, None]) / .25, 0)
-    aggregate = np.minimum(triangles, heights[:, None]).max(axis=0)
-    confidence = float(GRID @ aggregate / aggregate.sum())
-    decision = "FLAG" if confidence < .40 else "DOWN-WEIGHT" if confidence < .65 else "USE"
+    rules, confidence = infer(float(x.max()))
+    lo, hi = THRESHOLDS
+    decision = "FLAG" if confidence < lo else "DOWN-WEIGHT" if confidence < hi else "USE"
     return x, rules, confidence, decision
 
 
@@ -185,15 +192,17 @@ def process_recording(recording, output, mains, clip_level):
 def self_check():
     normalized, rules, confidence, decision = score([.275, 3, .01, .115])
     np.testing.assert_allclose(normalized, [.75, 0, 0, .75])
-    np.testing.assert_allclose(rules, [.5, .5, 0, 0, .5, .5, 0])
-    np.testing.assert_allclose(confidence, .375)
-    if decision != "FLAG" or score([.05, 3, .01, .01])[3] != "USE":
+    np.testing.assert_allclose(rules, [0, .5, .5])
+    low_area = np.minimum(OUTPUT[2], .5) @ WEIGHTS
+    medium_area = np.minimum(OUTPUT[1], .5) @ WEIGHTS
+    low_moment = (np.minimum(OUTPUT[2], .5) * GRID) @ WEIGHTS
+    np.testing.assert_allclose(confidence, (low_moment + .5*medium_area)/(low_area + medium_area))
+    np.testing.assert_allclose(confidence, .435511997767857, rtol=0, atol=1e-12)
+    if decision != "DOWN-WEIGHT" or score(BOUNDS[:, 0])[3] != "USE":
         raise RuntimeError("Unexpected threshold decision")
     for mains in (50, 60):
         result = score(extract(synthesize(mains), mains))
-        np.testing.assert_allclose(result[2], .5)
-        if result[3] != "DOWN-WEIGHT":
-            raise RuntimeError("Unexpected synthetic epoch decision")
+        assert 0 <= result[2] <= 1 and result[3] == "DOWN-WEIGHT"
     try:
         extract(np.zeros((SAMPLES, 4)), 50)
     except ValueError as error:
@@ -201,7 +210,68 @@ def self_check():
             raise
     else:
         raise RuntimeError("Flatline input was accepted")
-    print("Passed: worked example, USE decision, 50/60 Hz synthetic runs, and flatline rejection.")
+    # Apply the real score() to each point of an 11^4 lattice of raw features.
+    axes = [np.linspace(lo, hi, 11) for lo, hi in BOUNDS]
+    scores = np.empty((11,)*4)
+    for index in np.ndindex(scores.shape):
+        scores[index] = score([axis[i] for axis, i in zip(axes, index)])[2]
+    for axis in range(4):
+        assert np.diff(scores, axis=axis).max() <= 1e-12, f"Monotonicity failed on axis {axis}"
+    assert np.diff([infer(float(s))[1] for s in np.linspace(0, 1, 4097)]).max() <= 1e-12
+    clean, worst = score(BOUNDS[:, 0])[2], score(BOUNDS[:, 1])[2]
+    np.testing.assert_allclose(worst, (1/8 - 1/(32*256))/3, atol=.002)
+    assert clean > .95 and worst < .05
+    np.testing.assert_allclose(score([.05, 9, .01, .01])[2], worst)
+    print(f"All-low endpoint: {clean:.9f}; all-high endpoint: {worst:.9f}")
+    print("Passed: 14,641 lattice points, 53,240 adjacent comparisons; worked example, 50/60 Hz, flatline.")
+
+
+def generate_night(folder, mains, epochs):
+    """Write timestamped CSV, separate injection labels, actual report and counts."""
+    folder.mkdir(parents=True, exist_ok=True)
+    recording = folder / "night.csv"
+    report = folder / "quality.csv"
+    labels = []
+    rng = np.random.default_rng(6145)
+    t = np.arange(SAMPLES)/FS
+    clean = np.sin(2*np.pi*2*t) + .25*np.sin(2*np.pi*10*t)
+    burst = np.exp(-((t-15)/5)**2)
+    kinds = ("clean", "emg_motion", "line_noise", "missing_sample")
+    with recording.open("w", encoding="ascii") as stream:
+        stream.write("time_s,eeg,ax,ay,az\n")
+        for i in range(epochs):
+            kind = kinds[i % len(kinds)]
+            eeg = clean + .025*rng.standard_normal(SAMPLES)
+            motion = np.zeros_like(t)
+            if kind == "emg_motion":
+                strength = .19 if (i//4)%2 == 0 else .55
+                motion = strength*burst*np.sin(2*np.pi*3*t)
+                eeg += 2*strength*burst*np.sin(2*np.pi*34*t)
+            elif kind == "line_noise":
+                eeg += .65*np.sin(2*np.pi*mains*t)
+            rows = np.column_stack([i*30+t, eeg, motion, np.zeros_like(t), np.ones_like(t)])
+            if kind == "missing_sample":
+                rows = np.delete(rows, SAMPLES//2, axis=0)
+            np.savetxt(stream, rows, delimiter=",", fmt=("%.8f", "%.6f", "%.6f", "%d", "%d"))
+            labels.append(kind)
+    with (folder / "injection_labels.csv").open("w", encoding="ascii", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("epoch", "injected_label"))
+        writer.writerows(enumerate(labels, 1))
+    process_recording(recording, report, mains, None)
+    counts = {kind: Counter() for kind in kinds}
+    with report.open(encoding="utf-8", newline="") as stream:
+        for i, (row, kind) in enumerate(zip(csv.DictReader(stream), labels, strict=True), 1):
+            if int(row["epoch"]) != i:
+                raise RuntimeError("Report and injection labels are misaligned")
+            counts[kind][row["decision"]] += 1
+    with (folder / "counts.csv").open("w", encoding="ascii", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("injected_label", "USE", "DOWN-WEIGHT", "FLAG"))
+        for kind, decisions in counts.items():
+            writer.writerow((kind, *(decisions[d] for d in ("USE", "DOWN-WEIGHT", "FLAG"))))
+    print("Synthetic data, not real recordings")
+    print((folder / "counts.csv").read_text(encoding="ascii"), end="")
 
 
 def main():
@@ -213,9 +283,16 @@ def main():
                       help="Continuous synchronized CSV, optionally with time_s")
     parser.add_argument("--output", type=Path, help="Output CSV for --recording")
     mode.add_argument("--self-check", action="store_true")
+    mode.add_argument("--generate-night", type=Path, metavar="DIR")
+    parser.add_argument("--epochs", type=int, default=960, help="Synthetic epoch count (default 960 = 8 h)")
     parser.add_argument("--mains", type=int, choices=[50, 60], default=50)
     parser.add_argument("--clip-level", type=float, help="Optional positive ADC clipping level in EEG units")
     args = parser.parse_args()
+    if args.generate_night:
+        if args.epochs < 1:
+            parser.error("--epochs must be positive")
+        generate_night(args.generate_night, args.mains, args.epochs)
+        return 0
     if bool(args.recording) != bool(args.output):
         parser.error("--recording and --output must be supplied together")
     if args.self_check:
