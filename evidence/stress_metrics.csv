@@ -1,0 +1,16 @@
+method,metric,mean,ci_low,ci_high
+expert,accuracy,0.7000000000000002,0.6440000000000003,0.7520000000000002
+expert,miss_rate,0.375,0.31,0.445
+expert,false_alarm,0.0,0.0,0.0
+GA,accuracy,0.836,0.792,0.8799999999999997
+GA,miss_rate,0.2,0.15,0.255
+GA,false_alarm,0.02,0.0,0.06
+no_motion,accuracy,0.676,0.6240000000000002,0.7240000000000003
+no_motion,miss_rate,0.405,0.345,0.47
+no_motion,false_alarm,0.0,0.0,0.0
+legacy_max,accuracy,0.8039999999999999,0.7600000000000001,0.848
+legacy_max,miss_rate,0.245,0.19,0.3
+legacy_max,false_alarm,0.0,0.0,0.0
+fixed_threshold,accuracy,0.33999999999999986,0.29599999999999993,0.3839999999999999
+fixed_threshold,miss_rate,0.825,0.77,0.88
+fixed_threshold,false_alarm,0.0,0.0,0.0

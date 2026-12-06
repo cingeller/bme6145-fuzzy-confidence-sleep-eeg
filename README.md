@@ -113,3 +113,11 @@ The [editable report](deliverables/BME6145_final.pptx) is in `deliverables/`. Th
 See the [four-source list and DOI verification checklist](docs/references.md).
 
 AI assistance was used to draft and revise project materials and code; the author is responsible for checking and submitting the final work.
+## Stress benchmark and numerical feasibility
+
+Run `python stress_benchmark.py --seeds 50 --generations 12` from the repository root. The original benchmark remains a controlled test. The stress benchmark varies background frequencies, amplitudes and phase, adds approximately 1/f power noise, and injects random artifact strengths. GA calibration uses clean, EMG, motion and EMG-plus-motion epochs. The held-out artifact configurations all contain mains noise and use a shifted, overlapping strength range. Clean epochs appear in both splits with independent seeds. GA tunes scaling bounds and cutoffs only. The nine-rule scorer stays the selected automation algorithm.
+
+The held-out benchmark defines clean as USE and every injected artifact as non-USE, including weak artifacts. It reports mean accuracy, miss and false-alarm rates with 95% percentile bootstrap intervals over seed groups. Intervals describe this synthetic generator and split. A zero observed false-alarm rate can produce a degenerate empirical interval and does not establish population risk. The label rule and injections are designed together, so this remains a circular synthetic evaluation without real recordings.
+
+See [metrics](evidence/stress_metrics.csv), [seed-level values](evidence/stress_by_seed.csv) and [GA parameters](evidence/ga_parameters.csv). The [fixed-point comparison](evidence/fixed_point.csv) quantizes normalized inputs and membership values to Q15, uses wide integer centroid accumulation, and compares inference on a 101×101 grid. Feature extraction, MCU timing and whole-pipeline fixed-point behavior are outside this comparison.
+
