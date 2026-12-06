@@ -1,0 +1,6 @@
+injected_label,USE,DOWN-WEIGHT,FLAG
+clean,192,0,0
+emg_motion,96,0,96
+line_noise,0,0,192
+missing_sample,0,0,192
+motion_only,0,192,0
