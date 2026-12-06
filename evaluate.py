@@ -203,6 +203,25 @@ def rule_view(e, m):
     return fig
 
 
+def demo_epoch(kind, fraction, seed=6145):
+    """Create one reproducible episode for the interactive recording demo."""
+    if kind not in ("clean", *INTERFERENCE) or not 0 <= fraction <= 1:
+        raise ValueError("Choose a supported injection and intensity between 0 and 1")
+    epoch = synthetic_epoch(kind, fraction*MAXIMUM.get(kind, 0), np.random.default_rng(seed))
+    return epoch, extract(epoch, 50)
+
+
+def plot_demo_epoch(epoch):
+    import matplotlib.pyplot as plt
+    fig, (eeg, motion) = plt.subplots(2, 1, sharex=True, figsize=(8, 3.4), layout="constrained")
+    section = (T >= 11) & (T <= 19)
+    eeg.plot(T[section], epoch[section, 0], color="#156c7b", linewidth=.8)
+    motion.plot(T[section], epoch[section, 1], color="#b45309", linewidth=.9)
+    eeg.set(ylabel="EEG (a.u.)", title="Synthetic epoch — central eight seconds")
+    motion.set(xlabel="Time (s)", ylabel="x acceleration (g)")
+    return fig
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--epochs", type=int, choices=(96,960), default=960)

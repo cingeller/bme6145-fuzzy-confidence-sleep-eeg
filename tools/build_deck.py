@@ -25,17 +25,17 @@ EXPORT = ROOT / "exports"
 BG, WHITE, TEAL, GRAY, AMBER = "0B1220", "F7F9FC", "2DD4BF", "B5C1CF", "F59E0B"
 
 SCRIPT = [
-    ("0–17 s", "This notebook scores wearable sleep EEG with two inputs. Here, normalized EEG severity and motion are both zero point seven five. Four rules fire at one quarter each, and the output is zero point four three six, so this epoch is down-weighted.",
-     "这个 Notebook 用两个输入评估睡眠脑电质量。这里归一化脑电严重度和运动量都是零点七五。四条规则各激活零点二五，得到零点四三六，因此建议降权。"),
-    ("17–37 s", "I keep EEG severity at zero and raise motion. Watch the rule weights change on the heatmap. At maximum motion, the score drops to one half. That lowers confidence while keeping a separate distinction between head motion and poor EEG.",
-     "我把脑电严重度保持在零，然后调高运动量。热力图会显示规则强度的变化。运动量达到最大时，分数降至零点五。这让运动能降低可信度，同时仍能和脑电质量差区分开。"),
-    ("37–60 s", "On this synthetic benchmark, the fixed threshold and two-input model have the same binary accuracy. The old max model scores higher under our expected labels. Turning motion off changes all motion-only decisions to Use. The table also shows the miss rate. These outcomes depend on the injections and labels I designed.",
-     "在这个合成基准上，固定阈值和双输入模型的二分类准确率相同。按我们设定的预期标签，旧 max 模型得分更高。关闭运动后，所有仅头动片段都改判为可用。表里也列出了漏检率。这些结果取决于我设计的干扰和标签。"),
+    ("0–12 s", "This Colab notebook evaluates sleep EEG quality using EEG severity and head motion. The worked example shows four active rules and gives a confidence score of zero point four three six.",
+     "这个 Colab 笔记本结合脑电严重度和头部运动评估睡眠脑电质量。数值例子有四条规则被激活，可信度为零点四三六。"),
+    ("12–42 s", "Now I replay one synthetic epoch. I select motion only and move the intensity from zero to one hundred percent. The EEG trace stays the same, while the acceleration trace grows. The two-input model switches from Use to Down-weight. Turning motion off keeps Use, while the fixed threshold and old max rules flag the segment.",
+     "现在我重放一个合成片段。选仅头动，将强度从百分之零调到百分之一百。脑电波形保持不变，加速度波形变大。双输入模型从可用变为降权。关闭头动后仍然可用，固定阈值和旧 max 规则则会标记该片段。"),
+    ("42–60 s", "Next I switch the injection to line noise. The EEG itself now triggers a flag even with motion turned off. In the synthetic benchmark, the old max model scored higher on our binary labels. The two-input model gives us a separate action for motion alone.",
+     "接下来我把干扰切为工频噪声。即使关闭头动，脑电信号本身也会触发标记。在合成基准里，旧 max 模型按我们设定的二分类标签得分更高。双输入模型对仅头动提供了独立的处理动作。"),
 ]
 SCREEN_CUES = [
-    "Show only the executed Worked example cell. / 展示已运行的数值例子单元。",
-    "Show Interactive rules. Fix e=0, move m from 0 to 1, and point at the rule weights. / 固定 e=0，将 m 从 0 调到 1，指向规则强度。",
-    "Show the metrics table in Ablation and baselines. / 展示消融与基线对比单元中的指标表。",
+    "Show the executed Worked example. / 展示已运行的数值例子。",
+    "In Live replay, select Motion only and change intensity from 0% to 100%. / 选仅头动，强度从 0% 调到 100%。",
+    "Keep 100%, select Line noise, then briefly show the baseline table. / 保持 100%，切到工频干扰，最后展示基线表。",
 ]
 
 

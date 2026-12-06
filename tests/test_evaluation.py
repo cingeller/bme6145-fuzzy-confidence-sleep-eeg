@@ -33,3 +33,12 @@ def test_dense_two_input_surface_is_monotone():
 def test_legacy_endpoints_and_motion_sensitivity():
     np.testing.assert_allclose(benchmark.legacy_confidence([0, 0, 0, 0]), .9583740234375)
     np.testing.assert_allclose(benchmark.legacy_confidence([0, 0, 0, 1]), .0416259765625)
+
+
+def test_live_replay_isolates_motion_when_eeg_is_clean():
+    _, clean = benchmark.demo_epoch("motion_only", 0)
+    _, moving = benchmark.demo_epoch("motion_only", 1)
+    np.testing.assert_allclose(clean[:3], moving[:3])
+    assert benchmark.compare(clean)["two_input"] == "USE"
+    assert benchmark.compare(moving)["two_input"] == "DOWN-WEIGHT"
+    assert benchmark.compare(moving)["no_motion"] == "USE"
