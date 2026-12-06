@@ -106,7 +106,7 @@ This command regenerates the evaluation CSVs and figures. The [timing summary](e
 
 ## Submission materials
 
-The [deliverables](deliverables/) directory contains the editable deck and one-minute bilingual script. Replace the three URL placeholders in [tools/build_deck.py](tools/build_deck.py) and rebuild the last slide with clickable links and working QR codes. Replace the copyright holder placeholder in [LICENSE](LICENSE).
+The [deliverables](deliverables/) directory contains the [editable deck](deliverables/BME6145_final.pptx) and [one-minute bilingual script](deliverables/BME6145_bilingual_script.docx). After uploading the video, set its YouTube URL in [tools/build_deck.py](tools/build_deck.py), rebuild the deck, and replace the published file at the same path. Replace the copyright holder placeholder in [LICENSE](LICENSE).
 
 ## References
 

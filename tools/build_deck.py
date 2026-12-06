@@ -17,25 +17,32 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from bme6145_scoring_demo import score
 
-# Replace all three values in one place before rebuilding for submission.
-URLS = {"YouTube": "<YOUTUBE_URL>", "GitHub": "<GITHUB_URL>", "PPT": "<PPT_URL>"}
+REPO_URL = "https://github.com/cingeller/bme6145-fuzzy-confidence-sleep-eeg"
+URLS = {
+    "YouTube": "<YOUTUBE_URL>",
+    "GitHub": REPO_URL,
+    "PPT": f"{REPO_URL}/blob/main/deliverables/BME6145_final.pptx",
+}
 COLAB_URL = "https://colab.research.google.com/github/cingeller/bme6145-fuzzy-confidence-sleep-eeg/blob/main/notebooks/demo.ipynb"
 FIG = ROOT / "docs" / "figures"
 EXPORT = ROOT / "exports"
 BG, WHITE, TEAL, GRAY, AMBER = "0B1220", "F7F9FC", "2DD4BF", "B5C1CF", "F59E0B"
 
 SCRIPT = [
-    ("0–12 s", "This Colab notebook evaluates sleep EEG quality using EEG severity and head motion. The worked example shows four active rules and gives a confidence score of zero point four three six.",
-     "这个 Colab 笔记本结合脑电严重度和头部运动评估睡眠脑电质量。数值例子有四条规则被激活，可信度为零点四三六。"),
+    ("0–12 s", "This Colab notebook evaluates sleep EEG quality using EEG severity and head motion. The worked example shows four active rules and gives a confidence score of zero point four three six, which means the epoch is down-weighted.",
+     "这个 Colab 笔记本结合脑电严重度和头部运动评估睡眠脑电质量。数值例子有四条规则被激活，可信度为零点四三六，因此该片段被降权。"),
     ("12–42 s", "Now I replay one synthetic epoch. I select motion only and move the intensity from zero to one hundred percent. The EEG trace stays the same, while the acceleration trace grows. The two-input model switches from Use to Down-weight. Turning motion off keeps Use, while the fixed threshold and old max rules flag the segment.",
      "现在我重放一个合成片段。选仅头动，将强度从百分之零调到百分之一百。脑电波形保持不变，加速度波形变大。双输入模型从可用变为降权。关闭头动后仍然可用，固定阈值和旧 max 规则则会标记该片段。"),
-    ("42–60 s", "Next I switch the injection to line noise. The EEG itself now triggers a flag even with motion turned off. In the synthetic benchmark, the old max model scored higher on our binary labels. The two-input model gives us a separate action for motion alone.",
-     "接下来我把干扰切为工频噪声。即使关闭头动，脑电信号本身也会触发标记。在合成基准里，旧 max 模型按我们设定的二分类标签得分更高。双输入模型对仅头动提供了独立的处理动作。"),
+    ("42–52 s", "Next I switch the injection to line noise. The EEG itself now triggers a flag even with motion turned off.",
+     "接下来我把干扰切为工频噪声。即使关闭头动，脑电信号本身也会触发标记。"),
+    ("52–60 s", "On synthetic labels, legacy max scores higher. The two-input model gives motion alone its own action and rule trace.",
+     "按合成标签，旧 max 模型得分更高。双输入模型对仅头动给出独立动作和规则记录。"),
 ]
 SCREEN_CUES = [
     "Show the executed Worked example. / 展示已运行的数值例子。",
     "In Live replay, select Motion only and change intensity from 0% to 100%. / 选仅头动，强度从 0% 调到 100%。",
-    "Keep 100%, select Line noise, then briefly show the baseline table. / 保持 100%，切到工频干扰，最后展示基线表。",
+    "Keep 100% and switch to Line noise. / 保持 100%，切到工频干扰。",
+    "Show the FAST baseline table. / 展示 FAST 基线对比表。",
 ]
 
 
@@ -136,6 +143,7 @@ def main():
     label(s, "The project gap", 7, 2.33, 4.9, .45, 23, TEAL, True)
     label(s, "Combine EEG and motion in an overnight workflow that exposes the rules behind each quality decision.", 7, 3.00, 5.17, 1.36, 21)
     label(s, "One report row per 30 s epoch: time, features, confidence, decision, and rule strengths.", .80, 5.39, 11.7, .77, 22)
+    label(s, "Prior work covers wearable EEG quality scoring and fuzzy artifact handling. Here, motion has its own rule axis.", .80, 6.27, 11.65, .65, 18, GRAY)
 
     s = page(d, "SYSTEM DESIGN", "The program scores 30-second windows")
     pic(s, "pipeline.gif", .70, 2.20, 7.85)
@@ -155,6 +163,7 @@ def main():
     label(s, "Normalized inputs: e = 0.75, m = 0.75", 7.64, 4.42, 4.91, .36, 17, TEAL, True)
     label(s, f"Medium and Low confidence sets each clip at 0.50. Centroid {c:.6f} → Down-weight.", 7.64, 4.96, 4.91, .97, 17)
     label(s, "Product AND → sum by consequent → clip → max → 257-point centroid", .83, 6.45, 11.68, .39, 17, GRAY)
+    label(s, "Flag: C < 0.40   |   Down-weight: 0.40 ≤ C < 0.65   |   Use: C ≥ 0.65", .83, 6.95, 11.68, .35, 16, TEAL)
 
     s = page(d, "RESULTS  /  SYNTHETIC ONLY", "Evaluation on a synthetic benchmark")
     label(s, "Synthetic data, not real recordings  /  960 epochs  /  768 scored in binary metrics", .80, 1.87, 11.75, .40, 18, TEAL)
@@ -164,7 +173,7 @@ def main():
         r = metrics[key]
         entries.append((name, *(f"{float(r[k]):.2%}" for k in ("accuracy","miss_rate","false_alarm_rate"))))
     table(s, entries, [.88,2.73,3.98,5.03], [1.8,1.2,1.0,1.35], 2.64,.55,15)
-    label(s, "The legacy max model leads on these binary labels.", .83, 5.12, 5.55, .70, 17, GRAY)
+    label(s, "Expected: clean → USE. Disturbed → DOWN-WEIGHT or FLAG. Incomplete epochs are flagged and excluded from these binary metrics.", .83, 5.10, 5.55, 1.25, 16, GRAY)
     pic(s, "strength_curve.png", 6.67, 2.36, 5.75)
     label(s, "Limit: designed injections also define the expected outcomes; no real-data validation.", .84, 6.60, 11.67, .52, 17, AMBER)
 
@@ -177,11 +186,24 @@ def main():
     pic(s, "colab_interaction_preview.png", 6.92, 2.02, 5.38)
     label(s, "Notebook rule view preview  /  e = 0, m = 1", 7.00, 5.66, 5.30, .51, 15, GRAY)
 
+    s = page(d, "IMPLEMENTATION  /  TIMING AND MEMORY", "Feature extraction dominates local runtime")
+    timing = {r["stage"]: r for r in read("timing.csv")}
+    label(s, "Measured per valid 30 s epoch", .88, 2.04, 6.5, .48, 22, TEAL, True)
+    rows = [("Stage", "Median", "95th pct.")]
+    for key, name in (("extract", "Feature extraction"), ("score_cold", "Fuzzy score")):
+        r = timing[key]
+        rows.append((name, f"{float(r['median_ms']):.3f} ms", f"{float(r['p95_ms']):.3f} ms"))
+    table(s, rows, [1.02, 4.0, 5.58], [2.9, 1.4, 1.4], 2.77, .58)
+    label(s, f"Local CPU: i7-12700H · Python {timing['extract']['python']} · {timing['extract']['tasks']} epochs", .90, 4.75, 6.5, .77, 17, GRAY)
+    label(s, "Analytical buffer budget", 7.52, 2.04, 5.0, .48, 22, TEAL, True)
+    label(s, "int16: 60 + 32 = 92 KiB\nfloat32: 120 + 64 = 184 KiB", 7.53, 2.82, 5.0, 1.01, 21)
+    label(s, "Epoch samples + complex FFT workspace. Stack, I/O and scratch space are additional. Smaller SRAM needs reduced buffers or streaming.", 7.53, 4.16, 4.83, 1.66, 18, GRAY)
+
     s = page(d, "CONCLUSION", "Every decision leaves a rule trace")
     label(s, "Impact", .83, 2.31, 2.4, .4, 23, TEAL, True)
     label(s, "The report distinguishes motion-only caution from severe EEG interference and shows which rules fired.", .83, 2.95, 11.3, .92, 25)
     label(s, "Limitation", .83, 4.40, 3.3, .4, 23, AMBER, True)
-    label(s, "Synthetic labels, expert rules and cutoffs all need testing on real recordings, including normal sleep events.", .83, 5.01, 11.3, .99, 24)
+    label(s, "Expert-designed rules, bounds and cutoffs need testing on real recordings. K-complexes and slow waves may raise kurtosis.", .83, 5.01, 11.3, 1.37, 23)
 
     s = page(d, "REFERENCES", "Four sources inform the project")
     for i, reference in enumerate([
@@ -192,17 +214,20 @@ def main():
     ]):
         label(s, reference, .85, 2.12+.93*i, 11.55, .80, 20)
 
-    s = page(d, None)
+    s = page(d, "SUBMISSION LINKS", "Open the demo, source code and report")
     for i,(name,value) in enumerate(URLS.items()):
         x=.89+i*4.15
-        label(s, name, x, 1.15, 3.7, .45, 24, TEAL, True)
-        img=s.shapes.add_picture(qr(value), Inches(x), Inches(1.96), width=Inches(2.43))
-        link=label(s,value if value.startswith("<") else f"Open {name}",x,4.71,3.6,.65,17)
-        if not value.startswith("<"):
-            img.click_action.hyperlink.address = value
-            link.click_action.hyperlink.address = value
+        label(s, name, x, 2.05, 3.7, .45, 24, TEAL, True)
+        if value.startswith("<"):
+            panel(s, x, 2.73, 2.43, 2.43)
+            label(s, "Add video URL\nafter upload", x+.18, 3.52, 2.11, .90, 18, GRAY)
+            continue
+        img = s.shapes.add_picture(qr(value), Inches(x), Inches(2.73), width=Inches(2.43))
+        link = label(s, f"Open {name}", x, 5.39, 3.6, .65, 17)
+        img.click_action.hyperlink.address = value
+        link.click_action.hyperlink.address = value
 
-    colab = label(s, "Open in Google Colab", 5.04, 5.52, 3.70, .45, 15, TEAL)
+    colab = label(s, "Open in Google Colab", 5.04, 6.06, 3.70, .45, 15, TEAL)
     colab.click_action.hyperlink.address = COLAB_URL
 
     doc=Document()
@@ -211,7 +236,7 @@ def main():
     normal.font.size=WordPt(10.5)
     normal.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"),"Microsoft YaHei")
     doc.add_heading("BME6145  |  一分钟 Colab 演示",0)
-    doc.add_paragraph("录制前先执行 Run all，选 FAST。录制时不展示环境初始化。")
+    doc.add_paragraph("按 60 秒无声 Colab 录屏配音。视频使用 FAST 的 96 个片段，PPT 性能页引用 FULL 的 960 个片段。")
     for i, (timing, en, zh) in enumerate(SCRIPT,1):
         cue=doc.add_paragraph(f"{timing}   {SCREEN_CUES[i-1]}")
         cue.runs[0].bold=True
@@ -222,7 +247,7 @@ def main():
     count=sum(len(en.split()) for _,en,_ in SCRIPT)
     if not 130 <= count <= 150:
         raise RuntimeError(f"Expected 130–150 English words, got {count}")
-    print(f"English narration: {count} words; nine slides")
+    print(f"English narration: {count} words; {len(d.slides)} slides")
     doc.save(EXPORT/"BME6145_bilingual_script.docx")
     d.save(EXPORT/"BME6145_final.pptx")
 
