@@ -21,7 +21,7 @@ from bme6145_scoring_demo import score
 
 REPO_URL = "https://github.com/cingeller/bme6145-fuzzy-confidence-sleep-eeg"
 URLS = {
-    "YouTube": "<YOUTUBE_URL>",
+    "YouTube": "https://youtu.be/vm1LG4_tMD0",
     "GitHub": REPO_URL,
     "PPT": f"{REPO_URL}/blob/main/deliverables/BME6145_final.pptx",
 }
